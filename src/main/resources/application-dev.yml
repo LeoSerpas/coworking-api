@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    # Por defecto apunta a localhost (correr la app desde VSCode/Maven,
+    # con Oracle expuesto por Docker en el puerto 1521). Cuando la API
+    # tambien corre DENTRO de docker-compose, docker-compose sobreescribe
+    # DB_URL para que apunte al hostname del servicio "postgres" en la red
+    # interna de Docker, en vez de localhost.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/coworking}
+    username: ${DB_USERNAME:coworking_dev}
+    # ${DB_PASSWORD:valor_por_defecto} -> si existe la variable de entorno
+    # DB_PASSWORD la usa; si no, cae al valor despues de los dos puntos.
+    # En dev esto es comodo. En prod (ver application-prod.yml) NO se pone
+    # valor por defecto, para que falle rapido si falta configurar la env var.
+    password: ${DB_PASSWORD:dev_password_change_me}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update   # Hibernate crea/actualiza las tablas automaticamente.
+                          # Comodo en dev, pero NUNCA en produccion (ver prod).
+    show-sql: true
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+logging:
+  level:
+    "[com.coworking.api]": DEBUG
+    "[org.hibernate.SQL]": DEBUG
+
+security:
+  jwt:
+    # Valor de ejemplo SOLO para desarrollo local. Nunca usar en produccion.
+    secret-key: ${JWT_SECRET:dev-clave-secreta-no-usar-en-produccion-cambiar-1234567890}
+    expiration-minutes: 30

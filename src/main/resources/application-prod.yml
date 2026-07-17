@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    # En produccion NO hay valores por defecto: si la variable de entorno
+    # no esta definida, la app falla al arrancar en vez de arrancar mal
+    # configurada silenciosamente (fail-fast).
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      # "validate" en vez de "update": Hibernate compara las entidades
+      # contra el esquema real y falla si no coinciden, pero NUNCA
+      # modifica la base de datos automaticamente. En un entorno real,
+      # los cambios de esquema en produccion se manejan con herramientas
+      # de migracion versionada (Flyway/Liquibase) y no con Hibernate.
+      # Se deja fuera del alcance de esta prueba, pero queda documentado
+      # como algo a agregar con mas tiempo.
+      ddl-auto: validate
+    show-sql: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+logging:
+  level:
+    "[com.coworking.api]": INFO
+    "[org.hibernate.SQL]": WARN
+
+security:
+  jwt:
+    secret-key: ${JWT_SECRET}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}

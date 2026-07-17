@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: coworking-api
+  profiles:
+    active: dev   # perfil por defecto si no se especifica otro al arrancar
+  jpa:
+    open-in-view: false   # evita que la sesion de Hibernate quede abierta
+                           # durante el render de la respuesta (mala practica
+                           # que puede esconder problemas de N+1)
+    properties:
+      hibernate:
+        "[format_sql]": true
+
+server:
+  servlet:
+    context-path: /api/v1   # todos los endpoints quedan bajo /api/v1/...
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics   # requisito obligatorio del PDF
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: Coworking Reservation API
+    description: Sistema de gestion de reservas de espacios de coworking
+    version: 0.1.0

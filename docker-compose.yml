@@ -1,0 +1,38 @@
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: coworking-postgres
+    environment:
+      POSTGRES_DB: coworking
+      POSTGRES_USER: coworking_dev
+      POSTGRES_PASSWORD: dev_password_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coworking_dev -d coworking"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coworking-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/coworking
+      DB_USERNAME: coworking_dev
+      DB_PASSWORD: dev_password_change_me
+      JWT_SECRET: dev-clave-secreta-no-usar-en-produccion-cambiar-1234567890
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres-data:
