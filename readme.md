@@ -180,6 +180,55 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   ubicaciones distintas (ej. dos salas "Sala Ceiba" en pisos diferentes
   de un edificio), solo se bloquea la combinacion exacta duplicada.
 
+- **Patron State (GoF) para el ciclo de vida de la reserva:** 4 clases
+  (`PendingState`, `ConfirmedState`, `CancelledState`, `CompletedState`)
+  implementando una interfaz `ReservationState`, cada una conociendo
+  UNICAMENTE sus propias transiciones validas. La alternativa (un
+  `if`/`switch` gigante tipo `if (status == PENDING && nuevo ==
+  CONFIRMED) ...`) se repetiria en cada lugar del codigo que cambie el
+  estado, y agregar un estado nuevo obligaria a revisar/modificar todas
+  esas ramas existentes. Con State, agregar un estado nuevo es agregar
+  una clase nueva sin tocar las existentes (principio abierto/cerrado).
+  La entidad `Reservation` actua como el "Context" del patron: delega
+  la decision al objeto de estado actual en vez de contener la logica
+  de transicion ella misma.
+
+- **Locking pesimista (`@Lock(PESSIMISTIC_WRITE)`) sobre `Space` al
+  crear una reserva:** evita la condicion de carrera clasica donde dos
+  peticiones casi simultaneas para el mismo espacio y horario podrian
+  ambas pasar la validacion de solapamiento antes de que cualquiera
+  termine de guardar, resultando en una doble reserva. El bloqueo
+  serializa el acceso: la segunda peticion espera a que la primera
+  termine su transaccion antes de poder verificar solapamiento.
+  Alternativa mas robusta pero fuera de alcance por tiempo: una
+  restriccion de exclusion a nivel de PostgreSQL con rangos de tiempo
+  (`EXCLUDE USING gist`), que requeriria una migracion SQL manual en
+  vez de `ddl-auto` de Hibernate.
+
+- **Snapshot del costo total al crear la reserva:** `totalCost` se
+  calcula y se guarda en el momento de crear la reserva (tarifa del
+  espacio en ese momento x duracion), en vez de recalcularse cada vez
+  que se consulta. Si el ADMIN cambia la tarifa de un espacio despues,
+  las reservas ya creadas no cambian de precio retroactivamente.
+
+- **`FetchType.LAZY` + `JOIN FETCH` selectivo en `Reservation`:** las
+  relaciones a `Space` y `User` son LAZY por defecto (evita cargarlas
+  cuando no hacen falta, ej. al verificar solapamiento). Los metodos
+  del repositorio que SI necesitan exponer `spaceName`/`username` en el
+  DTO de respuesta usan `JOIN FETCH` explicito para traerlas en la
+  misma consulta SQL, evitando tanto el problema de N+1 como
+  `LazyInitializationException` (la app usa `open-in-view: false`
+  desde la Fase 1).
+
+- **Verificacion de "dueno o ADMIN" dentro del servicio, no con
+  `@PreAuthorize`:** a diferencia de `UserController`/`SpaceController`
+  (permisos "todo o nada" por rol), un USER solo puede ver/cancelar/
+  confirmar SU PROPIA reserva. Esa comparacion (dueno real vs quien
+  hace la peticion) no se puede expresar con un simple
+  `hasRole(...)`, asi que vive en `ReservationServiceImpl`, lanzando
+  `AccessDeniedException` manualmente cuando no aplica (reutiliza el
+  manejador de errores ya existente desde la Fase 1).
+
 ---
 
 ## Que quedo fuera de alcance (hasta ahora)
@@ -196,6 +245,17 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   proyecto real necesitaria un mecanismo de seed/migracion para el
   primer administrador (ej. un usuario ADMIN creado por un script de
   Flyway al desplegar, no por la API publica).
+- Restriccion de exclusion a nivel de base de datos (PostgreSQL
+  `EXCLUDE USING gist`) como alternativa/complemento al locking
+  pesimista para solapamientos — el locking pesimista ya cumple el
+  requisito, esto seria una capa extra de robustez con mas tiempo.
+- El endpoint de "confirmar" reserva (Fase 3) hoy solo cambia el
+  estado. Se va a enriquecer en fases posteriores: notificacion
+  asincrona (Fase 4) y validacion de pago con Circuit Breaker (Fase 5).
+- Transicion automatica a `COMPLETED` (ej. por tiempo, cuando ya paso
+  el `endTime` de una reserva `CONFIRMED`): el metodo `complete()` ya
+  existe en el patron State, pero no hay un endpoint ni un job
+  automatico que lo dispare todavia.
 
 `_(esta seccion se sigue completando en cada fase)_`
 
@@ -207,7 +267,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 |---|---|---|
 | 1 | Gestion de usuarios (entidades, JWT, CRUD admin, perfiles, excepciones) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 2 | Gestion de espacios (CRUD) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 3 | Reservas + patron State | ⏳ Pendiente |
+| 3 | Reservas + patron State | 🔄 Codigo completo — verificacion end-to-end en curso |
 | 4 | Notificacion asincrona + Chain of Responsibility | ⏳ Pendiente |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ⏳ Pendiente |
 | 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
@@ -219,8 +279,9 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 ## Coleccion Postman / .http
 
 `postman/Coworking-Reservation-API.postman_collection.json` — importar
-directo en Postman. Incluye variables `{{token}}` (ultimo login/registro
-ejecutado) y `{{userToken}}` (usuario secundario de rol USER fijo, para
-pruebas de restriccion de permisos), que se autocompletan al ejecutar
-los requests de autenticacion correspondientes. Cubre: Sistema (health
-check), Autenticacion, Usuarios (solo ADMIN), y Espacios.
+directo en Postman. Incluye variables `{{adminToken}}` y `{{userToken}}`
+(ambas se autocompletan solas segun el rol devuelto al hacer Login o
+Registro, sin pisarse entre si — dos sesiones JWT pueden convivir al
+mismo tiempo). Cubre: Sistema (health check), Autenticacion, Usuarios
+(solo ADMIN), Espacios, y Reservas (incluye casos de solapamiento,
+validacion, y transiciones de estado invalidas).

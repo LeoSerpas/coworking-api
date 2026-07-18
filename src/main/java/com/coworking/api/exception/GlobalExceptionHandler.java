@@ -95,4 +95,14 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(status).body(body);
     }
+
+    @ExceptionHandler(InvalidReservationStateException.class)
+    public ResponseEntity<ApiError> handleInvalidReservationState(InvalidReservationStateException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(OverlappingReservationException.class)
+    public ResponseEntity<ApiError> handleOverlappingReservation(OverlappingReservationException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
+    }
 }

@@ -1,0 +1,69 @@
+package com.coworking.api.repository;
+
+import com.coworking.api.domain.Reservation;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+
+    /**
+     * JOIN FETCH trae Space y User en la MISMA consulta SQL (un solo
+     * JOIN), en vez de que Hibernate dispare una consulta adicional por
+     * cada reserva al acceder a reservation.getSpace()/getUser() (el
+     * clasico problema N+1: 1 consulta para las reservas + N consultas,
+     * una por cada relacion accedida). Necesario porque estas relaciones
+     * son LAZY por defecto y "open-in-view" esta deshabilitado, asi que
+     * hay que traerlas explicitamente DENTRO de la transaccion si el DTO
+     * las va a necesitar (spaceName, username).
+     */
+    @Query("""
+            SELECT r FROM Reservation r
+            JOIN FETCH r.space
+            JOIN FETCH r.user
+            WHERE r.id = :id
+            """)
+    Optional<Reservation> findByIdWithDetails(@Param("id") Long id);
+
+    @Query("""
+            SELECT r FROM Reservation r
+            JOIN FETCH r.space
+            JOIN FETCH r.user
+            WHERE r.user.id = :userId
+            ORDER BY r.startTime DESC
+            """)
+    List<Reservation> findByUserIdWithDetails(@Param("userId") Long userId);
+
+    @Query("""
+            SELECT r FROM Reservation r
+            JOIN FETCH r.space
+            JOIN FETCH r.user
+            ORDER BY r.startTime DESC
+            """)
+    List<Reservation> findAllWithDetails();
+
+    /**
+     * Devuelve las reservas de un espacio que se SOLAPAN con el rango
+     * [startTime, endTime) dado, ignorando las que ya estan canceladas
+     * (una reserva cancelada no debe bloquear el horario).
+     *
+     * Condicion de solapamiento entre dos intervalos [a, b) y [c, d):
+     * se solapan si (a < d) Y (b > c). No necesita JOIN FETCH: solo se
+     * usa para verificar existencia, nunca se exponen sus campos de
+     * Space/User en un DTO.
+     */
+    @Query("""
+            SELECT r FROM Reservation r
+            WHERE r.space.id = :spaceId
+              AND r.status <> com.coworking.api.domain.ReservationStatus.CANCELLED
+              AND r.startTime < :endTime
+              AND r.endTime > :startTime
+            """)
+    List<Reservation> findOverlapping(@Param("spaceId") Long spaceId,
+                                       @Param("startTime") LocalDateTime startTime,
+                                       @Param("endTime") LocalDateTime endTime);
+}

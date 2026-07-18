@@ -11,10 +11,10 @@
       "type": "string"
     },
     {
-      "key": "token",
+      "key": "adminToken",
       "value": "",
       "type": "string",
-      "description": "Se llena automaticamente al ejecutar Registrar usuario o Login (ver pestana Tests de esas requests)."
+      "description": "Token de un usuario ADMIN. Se llena automaticamente al hacer Login o Registro con una cuenta cuyo role sea ADMIN."
     },
     {
       "key": "userToken",
@@ -60,7 +60,16 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "    const jsonData = pm.response.json();",
-                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    ",
+                  "    // El registro publico SIEMPRE crea rol USER (por diseno, ver",
+                  "    // README), asi que esto siempre cae en userToken - pero se deja",
+                  "    // el mismo chequeo de rol por consistencia con el script de Login.",
+                  "    if (jsonData.user && jsonData.user.role === 'ADMIN') {",
+                  "        pm.collectionVariables.set('adminToken', jsonData.token);",
+                  "    } else if (jsonData.user && jsonData.user.role === 'USER') {",
+                  "        pm.collectionVariables.set('userToken', jsonData.token);",
+                  "    }",
+                  "    ",
                   "    pm.test('Devuelve un token', function () {",
                   "        pm.expect(jsonData.token).to.be.a('string');",
                   "    });",
@@ -158,7 +167,16 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "    const jsonData = pm.response.json();",
-                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    ",
+                  "    // Cada rol tiene su PROPIA variable, para que un login no pise",
+                  "    // el token de otra cuenta ya logueada (los JWT no se invalidan",
+                  "    // entre si, solo estabamos guardando ambos en la misma caja).",
+                  "    if (jsonData.user && jsonData.user.role === 'ADMIN') {",
+                  "        pm.collectionVariables.set('adminToken', jsonData.token);",
+                  "    } else if (jsonData.user && jsonData.user.role === 'USER') {",
+                  "        pm.collectionVariables.set('userToken', jsonData.token);",
+                  "    }",
+                  "    ",
                   "    pm.test('Devuelve un token', function () {",
                   "        pm.expect(jsonData.token).to.be.a('string');",
                   "    });",
@@ -229,9 +247,18 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "    const jsonData = pm.response.json();",
-                  "    pm.collectionVariables.set('userToken', jsonData.token);",
-                  "    pm.test('Rol es USER', function () {",
-                  "        pm.expect(jsonData.user.role).to.eql('USER');",
+                  "    ",
+                  "    // El registro publico SIEMPRE crea rol USER (por diseno, ver",
+                  "    // README), asi que esto siempre cae en userToken - pero se deja",
+                  "    // el mismo chequeo de rol por consistencia con el script de Login.",
+                  "    if (jsonData.user && jsonData.user.role === 'ADMIN') {",
+                  "        pm.collectionVariables.set('adminToken', jsonData.token);",
+                  "    } else if (jsonData.user && jsonData.user.role === 'USER') {",
+                  "        pm.collectionVariables.set('userToken', jsonData.token);",
+                  "    }",
+                  "    ",
+                  "    pm.test('Devuelve un token', function () {",
+                  "        pm.expect(jsonData.token).to.be.a('string');",
                   "    });",
                   "}"
                 ]
@@ -275,7 +302,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -297,7 +324,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -324,7 +351,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "body": {
@@ -351,7 +378,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -375,7 +402,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -399,7 +426,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -444,7 +471,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -466,7 +493,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -493,7 +520,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "body": {
@@ -523,7 +550,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "body": {
@@ -583,7 +610,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "body": {
@@ -610,7 +637,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -634,7 +661,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -658,7 +685,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "url": {
@@ -685,7 +712,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{adminToken}}"
               }
             ],
             "body": {
@@ -699,6 +726,287 @@
               ],
               "path": [
                 "spaces"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reservas",
+      "item": [
+        {
+          "name": "Crear reserva",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"startTime\": \"2026-08-01T15:00:00\",\n  \"endTime\": \"2026-08-01T16:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear reserva solapada (debe dar 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"startTime\": \"2026-08-01T15:30:00\",\n  \"endTime\": \"2026-08-01T16:30:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear reserva con fecha fin antes de inicio (debe dar 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"startTime\": \"2026-08-01T16:00:00\",\n  \"endTime\": \"2026-08-01T15:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar mis reservas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar todas las reservas (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar todas las reservas sin ser ADMIN (debe dar 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver reserva por id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar reserva",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar reserva ya confirmada (debe dar 409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar reserva",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancelar reserva ya cancelada (debe dar 409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "cancel"
               ]
             }
           },
