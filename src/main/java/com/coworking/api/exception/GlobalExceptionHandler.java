@@ -15,6 +15,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Centraliza el manejo de excepciones de toda la API. En vez de tener
  * try/catch repetido en cada controller, cualquier excepcion lanzada
@@ -23,6 +26,8 @@ import java.util.List;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final Clock clock;
 
@@ -71,8 +76,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleGeneric(Exception ex, HttpServletRequest request) {
-        // Red de seguridad: cualquier excepcion no prevista NO debe filtrar
-        // detalles internos (stack trace, nombre de clase, etc.) al cliente.
+        // El cliente NUNCA ve el detalle real (stack trace, nombre de clase),
+        // pero SI queda registrado en los logs del servidor para poder
+        // diagnosticar. Sin esto, un 500 es imposible de depurar despues.
+        log.error("Error inesperado en {} {}", request.getMethod(), request.getRequestURI(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ocurrio un error inesperado", request, null);
     }
 

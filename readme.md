@@ -154,6 +154,13 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 - Refresh tokens / invalidacion de JWT (logout real) — el token expira
   por tiempo, no hay blacklist.
 - Modelo de permisos granular (solo roles ADMIN/USER por ahora).
+- Bootstrap de un usuario ADMIN inicial: el registro publico siempre
+  crea usuarios USER (por diseno, ver decisiones arriba). Para pruebas
+  locales, el primer ADMIN se promueve manualmente con SQL directo
+  (`UPDATE app_user SET role = 'ADMIN' WHERE username = '...'`). Un
+  proyecto real necesitaria un mecanismo de seed/migracion para el
+  primer administrador (ej. un usuario ADMIN creado por un script de
+  Flyway al desplegar, no por la API publica).
 
 `_(esta seccion se sigue completando en cada fase)_`
 
@@ -176,4 +183,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 
 ## Coleccion Postman / .http
 
-`_(pendiente)_`
+`postman/Coworking-Reservation-API.postman_collection.json` — importar
+directo en Postman. Incluye variable `{{token}}` que se autocompleta al
+ejecutar Registro o Login, para usarla en los endpoints protegidos
+(`Authorization: Bearer {{token}}`).
