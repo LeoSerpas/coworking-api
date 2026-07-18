@@ -145,6 +145,41 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   no los intercepta. Se manejan aparte para mantener el mismo formato
   `ApiError` en todas las respuestas de error de la API.
 
+- **`SpaceType` como enum, con valores en espanol** (`SALA_REUNIONES`,
+  `PUESTO_TRABAJO`, `OFICINA_PRIVADA`): un valor controlado y verificable
+  en compilacion, en vez de texto libre. Ademas, en la Fase 3 el patron
+  Strategy para el calculo de tarifas va a usar este valor para decidir
+  la politica de precio aplicable segun el tipo de espacio.
+
+- **Permisos mixtos en `SpaceController`:** lectura (`GET`) abierta a
+  cualquier usuario autenticado (USER o ADMIN, ya que un USER necesita
+  ver los espacios disponibles para poder reservarlos), pero
+  creacion/edicion/eliminacion restringida a ADMIN via
+  `@PreAuthorize("hasRole('ADMIN')")` por metodo (a diferencia de
+  `UserController`, donde el `@PreAuthorize` se declara una sola vez a
+  nivel de clase porque ahi TODO el CRUD es admin-only).
+
+- **`BigDecimal` para `hourlyRate`, nunca `double`/`float`:** los tipos
+  de punto flotante binario introducen errores de redondeo al operar
+  con dinero (ej. sumar 0.1 + 0.2 no da exactamente 0.3). `BigDecimal`
+  calcula con precision decimal exacta.
+
+- **Campo `active` en `Space` (borrado logico, no fisico):** eliminar
+  fisicamente un espacio que ya tiene reservas asociadas causaria
+  problemas de integridad referencial en la Fase 3. Se prefiere poder
+  desactivar un espacio (ya no disponible para nuevas reservas) sin
+  perder el historial — mismo criterio que el campo `enabled` en `User`.
+
+- **Restriccion de unicidad por `name` + `location` en `Space`:** sin
+  esta validacion, era posible crear dos filas identicas representando
+  el mismo espacio fisico (mismo nombre, misma ubicacion) con distinto
+  `id`. Como las reservas de la Fase 3 se van a asociar a un `id` de
+  espacio especifico, dos filas duplicadas del mismo espacio fisico
+  permitirian reservas simultaneas que en la realidad si se solaparian,
+  sin que el sistema lo detectara. Se permite el mismo nombre en
+  ubicaciones distintas (ej. dos salas "Sala Ceiba" en pisos diferentes
+  de un edificio), solo se bloquea la combinacion exacta duplicada.
+
 ---
 
 ## Que quedo fuera de alcance (hasta ahora)
@@ -170,13 +205,13 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Gestion de usuarios (entidades, JWT, CRUD admin, perfiles, excepciones) | 🔄 En progreso |
-| 2 | Gestion de espacios (CRUD) | ⏳ Pendiente |
+| 1 | Gestion de usuarios (entidades, JWT, CRUD admin, perfiles, excepciones) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
+| 2 | Gestion de espacios (CRUD) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 3 | Reservas + patron State | ⏳ Pendiente |
 | 4 | Notificacion asincrona + Chain of Responsibility | ⏳ Pendiente |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ⏳ Pendiente |
 | 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
-| 7 | Testing (unitarios + integracion con Testcontainers) | ⏳ Pendiente |
+| 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ⏳ Pendiente — incluye UserService/AuthService de la Fase 1 |
 | 8 | Dockerizacion final, Postman/.http, README final | ⏳ Pendiente |
 
 ---
@@ -184,6 +219,8 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 ## Coleccion Postman / .http
 
 `postman/Coworking-Reservation-API.postman_collection.json` — importar
-directo en Postman. Incluye variable `{{token}}` que se autocompleta al
-ejecutar Registro o Login, para usarla en los endpoints protegidos
-(`Authorization: Bearer {{token}}`).
+directo en Postman. Incluye variables `{{token}}` (ultimo login/registro
+ejecutado) y `{{userToken}}` (usuario secundario de rol USER fijo, para
+pruebas de restriccion de permisos), que se autocompletan al ejecutar
+los requests de autenticacion correspondientes. Cubre: Sistema (health
+check), Autenticacion, Usuarios (solo ADMIN), y Espacios.
