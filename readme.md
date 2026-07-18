@@ -249,9 +249,10 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   `EXCLUDE USING gist`) como alternativa/complemento al locking
   pesimista para solapamientos — el locking pesimista ya cumple el
   requisito, esto seria una capa extra de robustez con mas tiempo.
-- El endpoint de "confirmar" reserva (Fase 3) hoy solo cambia el
-  estado. Se va a enriquecer en fases posteriores: notificacion
-  asincrona (Fase 4) y validacion de pago con Circuit Breaker (Fase 5).
+- El endpoint de "confirmar" reserva (Fase 3, ya verificado) hoy solo
+  cambia el estado. Se va a enriquecer en fases posteriores:
+  notificacion asincrona (Fase 4) y validacion de pago con Circuit
+  Breaker (Fase 5).
 - Transicion automatica a `COMPLETED` (ej. por tiempo, cuando ya paso
   el `endTime` de una reserva `CONFIRMED`): el metodo `complete()` ya
   existe en el patron State, pero no hay un endpoint ni un job
@@ -267,7 +268,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 |---|---|---|
 | 1 | Gestion de usuarios (entidades, JWT, CRUD admin, perfiles, excepciones) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 2 | Gestion de espacios (CRUD) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 3 | Reservas + patron State | 🔄 Codigo completo — verificacion end-to-end en curso |
+| 3 | Reservas + patron State | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 4 | Notificacion asincrona + Chain of Responsibility | ⏳ Pendiente |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ⏳ Pendiente |
 | 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
