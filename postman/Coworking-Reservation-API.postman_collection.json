@@ -21,6 +21,24 @@
       "value": "",
       "type": "string",
       "description": "Token de un usuario NO admin, para probar que las restricciones de rol funcionan de verdad."
+    },
+    {
+      "key": "nearFutureStart",
+      "value": "",
+      "type": "string",
+      "description": "Se llena automaticamente por el pre-request script de 'Crear reserva con inicio en 30 seg'."
+    },
+    {
+      "key": "nearFutureEnd",
+      "value": "",
+      "type": "string",
+      "description": "Se llena automaticamente por el pre-request script de 'Crear reserva con inicio en 30 seg'."
+    },
+    {
+      "key": "lastReservationId",
+      "value": "",
+      "type": "string",
+      "description": "Se llena automaticamente al crear la reserva de prueba de expiracion."
     }
   ],
   "item": [
@@ -289,6 +307,33 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Login con cuenta deshabilitada (debe dar 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"leontest2\",\n  \"password\": \"Passw0rd123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -454,6 +499,29 @@
               ],
               "path": [
                 "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar usuario con reservas asociadas (debe dar 409)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "3"
               ]
             }
           },
@@ -726,6 +794,29 @@
               ],
               "path": [
                 "spaces"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Eliminar espacio con reservas asociadas (debe dar 409)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/spaces/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "spaces",
+                "1"
               ]
             }
           },
@@ -1078,6 +1169,172 @@
                 "reservations",
                 "1",
                 "cancel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear reserva con inicio en 30 seg (para probar expiracion)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El Salvador es UTC-6 todo el ano (no usa horario de verano), asi que",
+                  "// el offset es fijo y seguro de hardcodear. .toISOString() de",
+                  "// JavaScript SIEMPRE devuelve UTC - para que el texto resultante",
+                  "// represente la hora de pared de El Salvador (que es como el servidor,",
+                  "// ya configurado con -Duser.timezone=America/El_Salvador, va a",
+                  "// interpretar este LocalDateTime sin zona), restamos 6 horas ANTES de",
+                  "// convertir a texto.",
+                  "const OFFSET_HOURS = -6;",
+                  "const now = new Date();",
+                  "const start = new Date(now.getTime() + 30000 + OFFSET_HOURS * 3600000);",
+                  "const end = new Date(start.getTime() + 60 * 60000);",
+                  "pm.collectionVariables.set('nearFutureStart', start.toISOString().slice(0, 19));",
+                  "pm.collectionVariables.set('nearFutureEnd', end.toISOString().slice(0, 19));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.collectionVariables.set('lastReservationId', jsonData.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"startTime\": \"{{nearFutureStart}}\",\n  \"endTime\": \"{{nearFutureEnd}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar reserva expirada (esperar 30+ seg antes de correr, debe dar 400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{lastReservationId}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{lastReservationId}}",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar reserva con espacio desactivado (debe dar 400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verificar cascada: reserva debe quedar CANCELLED tras deshabilitar al usuario",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Crear reserva con token de usuario deshabilitado (debe dar 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"startTime\": \"2026-09-01T15:00:00\",\n  \"endTime\": \"2026-09-01T16:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
               ]
             }
           },

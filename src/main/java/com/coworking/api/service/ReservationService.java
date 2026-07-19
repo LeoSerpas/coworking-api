@@ -18,4 +18,10 @@ public interface ReservationService {
     Reservation cancel(Long id, String username, boolean isAdmin);
 
     Reservation confirm(Long id, String username, boolean isAdmin);
+
+    void cancelAllActiveForUser(Long userId); // Para cancelar reservas automaticamente de usuarios que se deshabilitaron.
+
+    boolean existsForSpace(Long spaceId);
+    
+    boolean existsForUser(Long userId);
 }

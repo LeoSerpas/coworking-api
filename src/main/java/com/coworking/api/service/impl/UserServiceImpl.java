@@ -5,8 +5,10 @@ import com.coworking.api.domain.User;
 import com.coworking.api.dto.request.RegisterRequest;
 import com.coworking.api.dto.request.UpdateUserRequest;
 import com.coworking.api.exception.DuplicateResourceException;
+import com.coworking.api.exception.ResourceInUseException;
 import com.coworking.api.exception.ResourceNotFoundException;
 import com.coworking.api.repository.UserRepository;
+import com.coworking.api.service.ReservationService;
 import com.coworking.api.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,6 +30,7 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ReservationService reservationService;
 
     @Override
     @Transactional
@@ -83,7 +86,17 @@ public class UserServiceImpl implements UserService {
     public User setEnabled(Long id, boolean enabled) {
         User user = findById(id);
         user.setEnabled(enabled);
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+
+        if (!enabled) {
+            // Cancelacion en cascada: un usuario deshabilitado no deberia
+            // conservar reservas activas (PENDING/CONFIRMED) ocupando
+            // horarios que ya nunca va a poder confirmar o usar. Se
+            // liberan de inmediato para que otros puedan reservarlos.
+            reservationService.cancelAllActiveForUser(id);
+        }
+
+        return saved;
     }
 
     @Override
@@ -91,6 +104,14 @@ public class UserServiceImpl implements UserService {
     @SuppressWarnings("null")
     public void delete(Long id) {
         User user = findById(id);
+
+        if (reservationService.existsForUser(id)) {
+            throw new ResourceInUseException(
+                    "No se puede eliminar el usuario '" + user.getUsername() + "' porque tiene reservas asociadas "
+                            + "(incluyendo historicas). Considera deshabilitarlo en su lugar "
+                            + "(PATCH /users/" + id + "/disable).");
+        }
+
         userRepository.delete(user);
     }
 }

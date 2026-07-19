@@ -229,6 +229,70 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   `AccessDeniedException` manualmente cuando no aplica (reutiliza el
   manejador de errores ya existente desde la Fase 1).
 
+- **Zona horaria del servidor fijada explicitamente a
+  `America/El_Salvador`** (`-Duser.timezone=America/El_Salvador` en el
+  `ENTRYPOINT` del `Dockerfile`, no solo la variable de entorno `TZ`):
+  la app usa `LocalDateTime` (sin zona) en toda la capa de dominio, y
+  `ZoneId.systemDefault()` en varios lugares (timestamps de entidades,
+  `Clock` bean, validadores). Sin fijar la zona explicitamente, el
+  comportamiento dependeria de la configuracion del sistema operativo
+  del contenedor (ambiguo e implicito). Se eligio la propiedad de JVM
+  en vez de solo la variable de entorno `TZ` porque la imagen final es
+  `distroless` (sin gestor de paquetes para instalar datos de zonas
+  horarias del SO) - la JVM trae su propia base de datos de zonas
+  horarias, independiente del sistema operativo.
+
+- **Cancelacion en cascada al deshabilitar un usuario**
+  (`UserServiceImpl.setEnabled`): sus reservas `PENDING`/`CONFIRMED`
+  pasan a `CANCELLED` automaticamente, liberando esos horarios de
+  inmediato. Sin esto, una reserva de un usuario deshabilitado seguiria
+  bloqueando el espacio/horario indefinidamente, aunque su dueno nunca
+  vaya a poder confirmarla (`findOverlapping` solo excluye reservas
+  `CANCELLED`, no `PENDING`).
+
+- **Revalidacion de `isEnabled()` en CADA request, no solo en el
+  login** (`JwtAuthenticationFilter`): los JWT son stateless — un token
+  emitido antes de deshabilitar una cuenta sigue siendo criptograficamente
+  valido (firma correcta, no expirado) hasta que se cumple su tiempo de
+  vida (30 min), sin importar que la cuenta se deshabilite mientras
+  tanto. Bloquear solo en el login no es suficiente: hay que revisar el
+  estado actual del usuario en la base de datos en cada peticion
+  protegida. El filtro construye la respuesta de error manualmente
+  (mismo patron que `RestAuthenticationEntryPoint`) porque corre antes
+  de que el request llegue a cualquier `@Controller`, asi que
+  `GlobalExceptionHandler` no puede interceptarlo.
+
+- **Bloquear el borrado fisico de `Space`/`User` si tienen reservas
+  asociadas** (`ResourceInUseException`, 409): sin esta validacion, la
+  restriccion de llave foranea de PostgreSQL rechazaria el `DELETE` con
+  un error crudo de base de datos, que el manejador generico de
+  excepciones traduciria en un `500` confuso. Se verifica explicitamente
+  antes de intentar el borrado, sugiriendo desactivar/deshabilitar
+  (borrado logico, ya soportado desde antes) como alternativa.
+
+- **Notificacion asincrona con `@TransactionalEventListener(AFTER_COMMIT)`
+  + `@Async`, no solo `@Async` a secas:** publicar el evento dentro de
+  la transaccion pero disparar el listener solo despues del commit
+  evita enviar un "correo" de una reserva que en realidad no se
+  llego a guardar (si algo fallara despues de `reservation.confirm()`
+  y la transaccion se revirtiera). `@Async` adicional asegura que ni
+  siquiera la espera al commit bloquea el hilo que atiende el request
+  HTTP - se verifico end-to-end: la respuesta llega en ~40ms, mientras
+  el "envio de correo" (simulado con 2 segundos de latencia) corre en
+  un hilo aparte (`async-notif-*`) sin afectar la respuesta.
+
+- **Chain of Responsibility (GoF) para validaciones antes de
+  confirmar una reserva:** 3 validadores encadenados
+  (`SpaceActiveValidator`, `UserEnabledValidator`,
+  `ReservationNotExpiredValidator`), cada uno revisando UNA regla y
+  delegando al siguiente. La alternativa (varios `if` seguidos en el
+  servicio) mezclaria todas las reglas en un solo lugar, dificultando
+  agregar/quitar/reordenar validaciones sin arriesgar romper las demas.
+  `UserEnabledValidator` queda como red de seguridad adicional: con la
+  cascada de cancelacion ya no deberia dispararse en el flujo normal,
+  pero protege contra futuros caminos que deshabiliten un usuario sin
+  pasar por `UserServiceImpl.setEnabled`.
+
 ---
 
 ## Que quedo fuera de alcance (hasta ahora)
@@ -269,7 +333,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 | 1 | Gestion de usuarios (entidades, JWT, CRUD admin, perfiles, excepciones) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 2 | Gestion de espacios (CRUD) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 3 | Reservas + patron State | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 4 | Notificacion asincrona + Chain of Responsibility | ⏳ Pendiente |
+| 4 | Notificacion asincrona + Chain of Responsibility | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ⏳ Pendiente |
 | 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
 | 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ⏳ Pendiente — incluye UserService/AuthService de la Fase 1 |

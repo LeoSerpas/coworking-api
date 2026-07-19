@@ -12,6 +12,21 @@ import java.util.Optional;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
     /**
+     * Trae las reservas de un usuario que esten en alguno de los estados
+     * dados. Se usa para la cancelacion en cascada al deshabilitar un
+     * usuario (ver UserServiceImpl.setEnabled): se cancelan sus reservas
+     * PENDING y CONFIRMED, para liberar esos horarios de inmediato.
+     */
+    List<Reservation> findByUserIdAndStatusIn(Long userId, List<ReservationStatus> statuses);
+    
+    /**
+     * Evita que un espacio o usuario sea eliminado si todavia tiene reservas
+     * activas (PENDING/CONFIRMED) asociadas. 
+     */
+    boolean existsBySpaceId(Long spaceId);
+    boolean existsByUserId(Long userId);
+
+    /**
      * JOIN FETCH trae Space y User en la MISMA consulta SQL (un solo
      * JOIN), en vez de que Hibernate dispare una consulta adicional por
      * cada reserva al acceder a reservation.getSpace()/getUser() (el

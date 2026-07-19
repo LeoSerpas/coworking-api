@@ -3,8 +3,10 @@ package com.coworking.api.service.impl;
 import com.coworking.api.domain.Space;
 import com.coworking.api.dto.request.SpaceRequest;
 import com.coworking.api.exception.DuplicateResourceException;
+import com.coworking.api.exception.ResourceInUseException;
 import com.coworking.api.exception.ResourceNotFoundException;
 import com.coworking.api.repository.SpaceRepository;
+import com.coworking.api.service.ReservationService;
 import com.coworking.api.service.SpaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,7 @@ import java.util.List;
 public class SpaceServiceImpl implements SpaceService {
 
     private final SpaceRepository spaceRepository;
+    private final ReservationService reservationService;
 
     @Override
     @Transactional
@@ -82,6 +85,13 @@ public class SpaceServiceImpl implements SpaceService {
     @SuppressWarnings("null")
     public void delete(Long id) {
         Space space = findById(id);
+
+        if (reservationService.existsForSpace(id)) {
+            throw new ResourceInUseException(
+                    "No se puede eliminar el espacio '" + space.getName() + "' porque tiene reservas asociadas. "
+                            + "Considera desactivarlo en su lugar (PATCH /spaces/" + id + "/deactivate).");
+        }
+
         spaceRepository.delete(space);
     }
 }

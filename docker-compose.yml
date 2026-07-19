@@ -26,6 +26,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: America/El_Salvador
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://postgres:5432/coworking
       DB_USERNAME: coworking_dev

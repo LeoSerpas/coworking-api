@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -50,6 +51,11 @@ public class GlobalExceptionHandler {
         // No revelamos si fue el username o el password lo que fallo,
         // por seguridad (evita que alguien "adivine" usernames validos).
         return build(HttpStatus.UNAUTHORIZED, "Credenciales invalidas", request, null);
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ApiError> handleDisabledAccount(DisabledException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, "Tu cuenta esta deshabilitada. Contacta a un administrador.", request, null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -103,6 +109,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(OverlappingReservationException.class)
     public ResponseEntity<ApiError> handleOverlappingReservation(OverlappingReservationException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(ReservationValidationException.class)
+    public ResponseEntity<ApiError> handleReservationValidation(ReservationValidationException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(ResourceInUseException.class)
+    public ResponseEntity<ApiError> handleResourceInUse(ResourceInUseException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 }
