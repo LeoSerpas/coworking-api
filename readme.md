@@ -85,7 +85,53 @@ Perfiles disponibles:
 
 ---
 
-## Decisiones de diseno y trade-offs
+## Testing
+
+Se dejaron todos los tests unitarios consolidados en la Fase 7 (en vez
+de fragmentarlos fase por fase), priorizando avanzar en funcionalidad
+primero — decision documentada y confirmada desde la Fase 1.
+
+**Unitarios** (JUnit 5 + Mockito): no requieren base de datos, Docker,
+ni ningun servicio corriendo — cada clase se prueba aislada, con sus
+dependencias mockeadas. Cubren la logica de negocio real: calculo de
+costos, transiciones del patron State (cada estado y sus transiciones
+validas/invalidas), los validadores del Chain of Responsibility, el
+fail-fast antes de llamar al proveedor de pago, la cascada de
+cancelacion, JWT (generar/validar/expirar con un `Clock` fijo, no
+tiempo real), mappers, y el calculo del reporte de ocupacion.
+
+**Integracion** (2, minimo pedido por el PDF): usan `@SpringBootTest`
++ Testcontainers, levantando su propia instancia temporal y aislada de
+PostgreSQL — no dependen de `docker compose up` corriendo, ni de
+Postgres en `localhost:5432`. Cubren el flujo completo de
+registro/login, y el flujo completo de crear + confirmar una reserva
+(verificando directamente contra Postgres real que quedo persistida
+correctamente). El `PaymentGatewayClient` se mockea en estos tests
+(no el mock de pago real, que es intencionalmente aleatorio para las
+pruebas manuales del Circuit Breaker) para que el resultado sea
+deterministico.
+
+**Cobertura (JaCoCo):** 93% de instrucciones, 91% de ramas, sobre el
+total del proyecto. Paquetes dejados deliberadamente con cobertura
+baja, y por que:
+- `com.coworking.api.payment.mock` (24%): es un simulador con
+  comportamiento ALEATORIO a proposito (para poder demostrar el
+  Circuit Breaker manualmente via Postman) — forzar tests deterministicos
+  ahi no aporta valor real.
+- `com.coworking.api.payment` (11%): mayormente configuracion de bean
+  (`PaymentGatewayClientConfig`), poco valor en testear cableado de
+  Spring directamente.
+- `com.coworking.api` (raiz, 37%): solo la clase principal con `main()`.
+
+Para generar el reporte localmente:
+```bash
+mvn clean test
+```
+Y abrir `target/site/jacoco/index.html` en el navegador.
+
+---
+
+
 
 Estas son decisiones tomadas conscientemente dado el limite de tiempo de
 la prueba (4 dias), documentadas para la entrevista tecnica:
@@ -384,7 +430,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 | 4 | Notificacion asincrona + Chain of Responsibility | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 6 | Reporte de ocupacion + cache | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ⏳ Pendiente — incluye UserService/AuthService de la Fase 1 |
+| 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ✅ Completa — 93% cobertura de instrucciones, 91% de ramas (JaCoCo) |
 | 8 | Dockerizacion final, Postman/.http, README final | ⏳ Pendiente |
 
 ---
