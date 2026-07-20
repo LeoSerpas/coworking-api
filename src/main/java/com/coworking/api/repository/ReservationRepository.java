@@ -82,4 +82,23 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findOverlapping(@Param("spaceId") Long spaceId,
                                        @Param("startTime") LocalDateTime startTime,
                                        @Param("endTime") LocalDateTime endTime);
+
+    /**
+     * Trae las reservas CONFIRMED o COMPLETED que se solapan con el rango
+     * dado, para TODOS los espacios de una sola vez (con JOIN FETCH del
+     * espacio, para poder agrupar por nombre sin N+1). Solo estas dos
+     * estados cuentan como ocupacion "real": PENDING y PENDING_PAYMENT son
+     * provisionales (todavia no garantizadas), y CANCELLED obviamente no
+     * ocupo el espacio de verdad.
+     */
+    @Query("""
+            SELECT r FROM Reservation r
+            JOIN FETCH r.space
+            WHERE r.status IN (com.coworking.api.domain.ReservationStatus.CONFIRMED,
+                            com.coworking.api.domain.ReservationStatus.COMPLETED)
+            AND r.startTime < :rangeEnd
+            AND r.endTime > :rangeStart
+            """)
+    List<Reservation> findConfirmedOrCompletedOverlapping(@Param("rangeStart") LocalDateTime rangeStart,
+                                                                @Param("rangeEnd") LocalDateTime rangeEnd);
 }

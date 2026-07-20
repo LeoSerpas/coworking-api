@@ -347,6 +347,29 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   tiempo, priorizando profundidad en lo ya construido sobre agregar
   una pieza mas de infraestructura.
 
+- **Editar una reserva existente (cambiar horario/espacio) en vez de
+  cancelar y crear una nueva:** el enunciado solo pide que un USER
+  pueda "crear, consultar y cancelar" sus reservas — no editar, asi
+  que no se construyo. Si se agregara en el futuro, deberia limitarse
+  UNICAMENTE a reservas en estado `PENDING`: `CONFIRMED` y `CANCELLED`
+  son estados finales que no deben modificarse, y `PENDING_PAYMENT` es
+  una fase intermedia que ya involucra un proceso de pago en curso
+  (editar el horario ahi complicaria el monto ya validado). Editar una
+  reserva `PENDING` reutilizaria casi toda la logica de `create()`
+  (locking del espacio, verificacion de solapamiento, recalculo de
+  costo), asi que seria un esfuerzo moderado, no trivial pero
+  manejable con mas tiempo.
+
+- **Reporte de ocupacion mas detallado** (desglose dia por dia,
+  ranking de espacios mas/menos usados, tendencias a lo largo del
+  tiempo): el enunciado pide especificamente "ocupacion (%) de cada
+  espacio en un rango de fechas" - eso es exactamente lo que devuelve
+  el endpoint actual (un numero agregado por espacio para todo el
+  rango). Un desglose diario requeriria iterar cada dia del rango y
+  calcular ocupacion por dia por espacio (mas computo, y una forma de
+  respuesta mas anidada) - una extension razonable con mas tiempo, pero
+  fuera del alcance literal pedido.
+
 `_(esta seccion se sigue completando en cada fase)_`
 
 ---
@@ -360,7 +383,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 | 3 | Reservas + patron State | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 4 | Notificacion asincrona + Chain of Responsibility | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
+| 6 | Reporte de ocupacion + cache | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ⏳ Pendiente — incluye UserService/AuthService de la Fase 1 |
 | 8 | Dockerizacion final, Postman/.http, README final | ⏳ Pendiente |
 
@@ -374,6 +397,7 @@ directo en Postman. Incluye variables `{{adminToken}}` y `{{userToken}}`
 Registro, sin pisarse entre si — dos sesiones JWT pueden convivir al
 mismo tiempo). Cubre: Sistema (health check), Autenticacion, Usuarios
 (solo ADMIN), Espacios, Reservas (incluye casos de solapamiento,
-validacion, y transiciones de estado invalidas), y Circuit Breaker
+validacion, y transiciones de estado invalidas), Circuit Breaker
 (Pagos) — mock de pago, estado y eventos del circuito, y reintento
-de reservas en PENDING_PAYMENT con filtrado automatico por script.
+de reservas en PENDING_PAYMENT con filtrado automatico por script —
+y Reportes (ocupacion por espacio, con casos de permisos y validacion).

@@ -16,6 +16,8 @@ import com.coworking.api.repository.UserRepository;
 import com.coworking.api.service.ReservationService;
 import com.coworking.api.validation.ReservationValidator;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
+
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +52,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "occupancyReport", allEntries = true)
     public Reservation create(ReservationRequest request, String username) {
         // 1. Bloquea la fila del espacio: nadie mas puede reservarlo
         // concurrentemente mientras dure esta transaccion (ver
@@ -114,6 +118,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "occupancyReport", allEntries = true)
     public Reservation cancel(Long id, String username, boolean isAdmin) {
         Reservation reservation = reservationRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException(RESERVATION_NOT_FOUND + id));
@@ -124,6 +129,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "occupancyReport", allEntries = true)
     public Reservation confirm(Long id, String username, boolean isAdmin) {
         Reservation reservation = reservationRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException(RESERVATION_NOT_FOUND + id));
@@ -166,6 +172,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "occupancyReport", allEntries = true)
     public void cancelAllActiveForUser(Long userId) {
         List<Reservation> active = reservationRepository.findByUserIdAndStatusIn(
                 userId, List.of(ReservationStatus.PENDING, ReservationStatus.PENDING_PAYMENT, ReservationStatus.CONFIRMED));

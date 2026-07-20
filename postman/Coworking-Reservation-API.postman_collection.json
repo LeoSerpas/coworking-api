@@ -39,6 +39,12 @@
       "value": "",
       "type": "string",
       "description": "Se llena automaticamente al crear la reserva de prueba de expiracion."
+    },
+    {
+      "key": "pendingPaymentReservationId",
+      "value": "",
+      "type": "string",
+      "description": "Se llena automaticamente al correr 'Listar todas las reservas (ADMIN)' - toma la primera reserva encontrada en estado PENDING_PAYMENT."
     }
   ],
   "item": [
@@ -960,7 +966,30 @@
               ]
             }
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const reservations = pm.response.json();",
+                  "    const pendingPayment = reservations.filter(r => r.status === 'PENDING_PAYMENT');",
+                  "    ",
+                  "    console.log('--- Reservas en PENDING_PAYMENT ---');",
+                  "    console.log(pendingPayment);",
+                  "    console.log('Total encontradas: ' + pendingPayment.length);",
+                  "    ",
+                  "    if (pendingPayment.length > 0) {",
+                  "        pm.collectionVariables.set('pendingPaymentReservationId', pendingPayment[0].id);",
+                  "        console.log('Guardado en {{pendingPaymentReservationId}}: ' + pendingPayment[0].id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Listar todas las reservas sin ser ADMIN (debe dar 403)",
@@ -1339,6 +1368,30 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Reintentar pago (usa pendingPaymentReservationId)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{pendingPaymentReservationId}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{pendingPaymentReservationId}}",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -1480,6 +1533,110 @@
                 "reservations",
                 "1",
                 "confirm"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reportes",
+      "item": [
+        {
+          "name": "Reporte de ocupacion (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/occupancy?startDate=2026-08-01&endDate=2026-08-07",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "occupancy"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-08-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-08-07"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reporte de ocupacion sin ser ADMIN (debe dar 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/occupancy?startDate=2026-08-01&endDate=2026-08-07",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "occupancy"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-08-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-08-07"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reporte con fecha inicio posterior a fin (debe dar 400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/occupancy?startDate=2026-08-10&endDate=2026-08-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "occupancy"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-08-10"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-08-01"
+                }
               ]
             }
           },
