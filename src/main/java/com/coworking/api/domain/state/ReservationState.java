@@ -18,4 +18,12 @@ public interface ReservationState {
     ReservationState cancel();
 
     ReservationState complete();
+
+    /**
+     * Transicion usada cuando la validacion de pago no se puede
+     * completar (circuito del Circuit Breaker abierto, o el proveedor
+     * de pago fallo) - en vez de fallar la peticion completa, la
+     * reserva queda en PENDING_PAYMENT para reintentar mas tarde.
+     */
+    ReservationState markPendingPayment();
 }

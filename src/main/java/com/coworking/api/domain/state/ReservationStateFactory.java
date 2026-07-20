@@ -17,6 +17,7 @@ public final class ReservationStateFactory {
     public static ReservationState from(ReservationStatus status) {
         return switch (status) {
             case PENDING -> new PendingState();
+            case PENDING_PAYMENT -> new PendingPaymentState();
             case CONFIRMED -> new ConfirmedState();
             case CANCELLED -> new CancelledState();
             case COMPLETED -> new CompletedState();

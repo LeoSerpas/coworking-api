@@ -19,13 +19,37 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics   # requisito obligatorio del PDF
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents
   endpoint:
     health:
       show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
 
 info:
   app:
     name: Coworking Reservation API
     description: Sistema de gestion de reservas de espacios de coworking
     version: 0.1.0
+
+payment:
+  gateway:
+    # Apunta a si mismo: el "proveedor externo" en realidad vive dentro
+    # de esta misma aplicacion (ver PaymentGatewayMockController). En un
+    # escenario real, esto seria la URL del proveedor de pago verdadero.
+    base-url: http://localhost:8080/api/v1
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      paymentGateway:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - org.springframework.web.client.RestClientException

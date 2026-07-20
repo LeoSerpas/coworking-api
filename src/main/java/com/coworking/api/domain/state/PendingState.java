@@ -25,4 +25,9 @@ public class PendingState implements ReservationState {
         throw new InvalidReservationStateException(
                 "No se puede completar una reserva que aun no ha sido confirmada (estado actual: PENDING)");
     }
+
+    @Override
+    public ReservationState markPendingPayment() {
+        return new PendingPaymentState();
+    }
 }

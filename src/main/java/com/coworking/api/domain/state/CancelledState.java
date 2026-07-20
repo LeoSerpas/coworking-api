@@ -27,4 +27,9 @@ public class CancelledState implements ReservationState {
     public ReservationState complete() {
         throw new InvalidReservationStateException("No se puede completar una reserva cancelada");
     }
+
+    @Override
+    public ReservationState markPendingPayment() {
+        throw new InvalidReservationStateException("No se puede marcar en espera de pago una reserva cancelada");
+    }
 }

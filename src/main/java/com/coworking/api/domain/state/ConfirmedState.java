@@ -24,4 +24,9 @@ public class ConfirmedState implements ReservationState {
     public ReservationState complete() {
         return new CompletedState();
     }
+
+    @Override
+    public ReservationState markPendingPayment() {
+        throw new InvalidReservationStateException("La reserva ya esta confirmada, no aplica marcarla en espera de pago");
+    }
 }

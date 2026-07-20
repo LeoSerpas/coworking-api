@@ -220,6 +220,17 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   `LazyInitializationException` (la app usa `open-in-view: false`
   desde la Fase 1).
 
+- **`ddl-auto=update` no actualiza restricciones `CHECK` en enums ya
+  existentes:** al agregar `PENDING_PAYMENT` al enum `ReservationStatus`
+  (Fase 5), la restriccion `CHECK` que Hibernate genero originalmente
+  en la tabla `reservation` (Fase 3) se quedo con los 4 valores viejos,
+  causando un error real de base de datos al intentar guardar el
+  estado nuevo. Se corrigio manualmente con `ALTER TABLE ... DROP/ADD
+  CONSTRAINT` en la base ya existente. Es una limitacion conocida y
+  real de `ddl-auto=update` con enums, y refuerza la decision ya
+  documentada de que un proyecto real necesitaria Flyway/Liquibase
+  para migraciones versionadas en vez de depender de `ddl-auto`.
+
 - **Verificacion de "dueno o ADMIN" dentro del servicio, no con
   `@PreAuthorize`:** a diferencia de `UserController`/`SpaceController`
   (permisos "todo o nada" por rol), un USER solo puede ver/cancelar/
@@ -322,6 +333,20 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   existe en el patron State, pero no hay un endpoint ni un job
   automatico que lo dispare todavia.
 
+- **Reintentos automaticos de pago para reservas en `PENDING_PAYMENT`**
+  (patron conocido en la industria como "dunning"): actualmente, si el
+  pago no se pudo validar, la reserva queda en `PENDING_PAYMENT` y es
+  el propio usuario quien debe volver a llamar a `confirm()` para
+  reintentar. Un diseno mas robusto tendria un job programado
+  (`@Scheduled`) que revise periodicamente las reservas en
+  `PENDING_PAYMENT`, consulte el estado del `CircuitBreaker` via
+  codigo (no solo Actuator) y solo reintente si esta `CLOSED`, con un
+  limite de intentos (ej. 3) antes de cancelar automaticamente la
+  reserva por fallo persistente. Requeriria un campo nuevo en
+  `Reservation` (contador de intentos). Se dejo fuera de alcance por
+  tiempo, priorizando profundidad en lo ya construido sobre agregar
+  una pieza mas de infraestructura.
+
 `_(esta seccion se sigue completando en cada fase)_`
 
 ---
@@ -334,7 +359,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 | 2 | Gestion de espacios (CRUD) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 3 | Reservas + patron State | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 4 | Notificacion asincrona + Chain of Responsibility | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
-| 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ⏳ Pendiente |
+| 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 6 | Reporte de ocupacion + cache | ⏳ Pendiente |
 | 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ⏳ Pendiente — incluye UserService/AuthService de la Fase 1 |
 | 8 | Dockerizacion final, Postman/.http, README final | ⏳ Pendiente |
@@ -348,5 +373,7 @@ directo en Postman. Incluye variables `{{adminToken}}` y `{{userToken}}`
 (ambas se autocompletan solas segun el rol devuelto al hacer Login o
 Registro, sin pisarse entre si — dos sesiones JWT pueden convivir al
 mismo tiempo). Cubre: Sistema (health check), Autenticacion, Usuarios
-(solo ADMIN), Espacios, y Reservas (incluye casos de solapamiento,
-validacion, y transiciones de estado invalidas).
+(solo ADMIN), Espacios, Reservas (incluye casos de solapamiento,
+validacion, y transiciones de estado invalidas), y Circuit Breaker
+(Pagos) — mock de pago, estado y eventos del circuito, y reintento
+de reservas en PENDING_PAYMENT con filtrado automatico por script.

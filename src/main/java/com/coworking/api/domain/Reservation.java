@@ -88,4 +88,8 @@ public class Reservation {
     private ReservationState currentState() {
         return ReservationStateFactory.from(this.status);
     }
+
+    public void markPendingPayment() {
+        this.status = currentState().markPendingPayment().status();
+    }
 }

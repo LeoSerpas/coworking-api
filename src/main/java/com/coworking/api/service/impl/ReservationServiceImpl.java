@@ -8,6 +8,8 @@ import com.coworking.api.dto.request.ReservationRequest;
 import com.coworking.api.event.ReservationConfirmedEvent;
 import com.coworking.api.exception.OverlappingReservationException;
 import com.coworking.api.exception.ResourceNotFoundException;
+import com.coworking.api.payment.PaymentGatewayClient;
+import com.coworking.api.payment.mock.PaymentValidationResponse;
 import com.coworking.api.repository.ReservationRepository;
 import com.coworking.api.repository.SpaceRepository;
 import com.coworking.api.repository.UserRepository;
@@ -36,6 +38,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final SpaceRepository spaceRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PaymentGatewayClient paymentGatewayClient;
 
     // El nombre de este campo DEBE coincidir con el nombre del @Bean en
     // ReservationValidationConfig ("reservationValidationChain"), ya que
@@ -126,28 +129,46 @@ public class ReservationServiceImpl implements ReservationService {
                 .orElseThrow(() -> new ResourceNotFoundException(RESERVATION_NOT_FOUND + id));
         assertOwnerOrAdmin(reservation, username, isAdmin);
 
+        // Fail-fast: si la reserva ya NO esta en un estado confirmable
+        // (ya esta CONFIRMED, CANCELLED o COMPLETED), ni siquiera llamamos
+        // al proveedor de pago - dejamos que el patron State lance su
+        // mensaje de error especifico, SIN gastar una llamada externa
+        // costosa (y evitando un posible cobro duplicado).
+        if (!isConfirmable(reservation)) {
+            reservation.confirm(); // lanza InvalidReservationStateException con el mensaje correcto
+        }
+
         // Cadena de validaciones de negocio (Chain of Responsibility)
         // ANTES de intentar la transicion de estado: espacio activo,
         // usuario habilitado, horario no vencido.
         reservationValidationChain.validate(reservation);
 
-        reservation.confirm(); // El patron State valida la transicion internamente
-        Reservation saved = reservationRepository.save(reservation);
+        // Validacion de pago externa, protegida con Circuit Breaker.
+        // Si el proveedor aprueba, se confirma normalmente. Si el
+        // circuito esta abierto o el proveedor fallo (fallback), NO se
+        // falla la peticion: la reserva queda en PENDING_PAYMENT para
+        // reintentar mas tarde.
+        PaymentValidationResponse paymentResponse =
+                paymentGatewayClient.validate(reservation.getId(), reservation.getTotalCost());
 
-        // Se publica DENTRO de la transaccion, pero el listener (marcado
-        // @TransactionalEventListener(AFTER_COMMIT) + @Async) solo se
-        // ejecuta DESPUES de que el commit sea exitoso, y en un hilo
-        // aparte que no bloquea esta respuesta HTTP.
-        eventPublisher.publishEvent(new ReservationConfirmedEvent(saved));
+        if (paymentResponse.approved()) {
+            reservation.confirm(); // El patron State valida la transicion internamente
+            Reservation saved = reservationRepository.save(reservation);
 
-        return saved;
+            eventPublisher.publishEvent(new ReservationConfirmedEvent(saved));
+
+            return saved;
+        } else {
+            reservation.markPendingPayment();
+            return reservationRepository.save(reservation);
+        }
     }
 
     @Override
     @Transactional
     public void cancelAllActiveForUser(Long userId) {
         List<Reservation> active = reservationRepository.findByUserIdAndStatusIn(
-                userId, List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED));
+                userId, List.of(ReservationStatus.PENDING, ReservationStatus.PENDING_PAYMENT, ReservationStatus.CONFIRMED));
         for (Reservation reservation : active) {
             reservation.cancel();
         }
@@ -168,6 +189,11 @@ public class ReservationServiceImpl implements ReservationService {
         if (!isAdmin && !reservation.getUser().getUsername().equals(username)) {
             throw new AccessDeniedException("No tienes permiso para acceder a esta reserva");
         }
+    }
+
+    private boolean isConfirmable(Reservation reservation) {
+        return reservation.getStatus() == ReservationStatus.PENDING
+                || reservation.getStatus() == ReservationStatus.PENDING_PAYMENT;
     }
 
     private BigDecimal calculateCost(BigDecimal hourlyRate, java.time.LocalDateTime start, java.time.LocalDateTime end) {

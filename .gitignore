@@ -9,3 +9,11 @@ target/
 .DS_Store
 *.log
 .env
+
+# Archivos que a veces genera el emulador local de Azure Storage
+# (Azurite) si alguna extension de VSCode lo arranca en este workspace.
+# No tiene relacion con este proyecto.
+__azurite_db_*__.json
+__blobstorage__/
+__queuestorage__/
+AzuriteConfig

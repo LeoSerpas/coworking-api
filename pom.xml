@@ -100,6 +100,26 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Circuit Breaker: resilience4j-spring-boot3 unifica la anotacion
+            @CircuitBreaker, la configuracion declarativa via application.yml,
+            y la exposicion en Actuator (/actuator/circuitbreakers). Se eligio
+            esta dependencia en vez de spring-cloud-starter-circuitbreaker-
+            resilience4j (nombrada en el enunciado) porque esa ultima no cubre
+            por si sola la configuracion via yml ni el endpoint de Actuator que
+            el mismo enunciado pide - ver justificacion completa en el README. -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot3</artifactId>
+            <version>2.4.0</version>
+        </dependency>
+
+        <!-- Requerida por Resilience4j en tiempo de ejecucion: @CircuitBreaker
+            funciona mediante un proxy AOP alrededor del metodo anotado. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

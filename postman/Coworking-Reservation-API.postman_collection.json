@@ -1341,6 +1341,151 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Circuit Breaker (Pagos)",
+      "item": [
+        {
+          "name": "Probar el mock de pago directo (sin token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationId\": 1,\n  \"amount\": 18.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/payment-gateway/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "payment-gateway",
+                "validate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver estado del circuito (paymentGateway)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/circuitbreakers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver eventos del circuito (historial)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/circuitbreakerevents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakerevents"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver eventos solo de paymentGateway",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/circuitbreakerevents/paymentGateway",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakerevents",
+                "paymentGateway"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ver health general (incluye el circuito)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar reserva (repetir varias veces para disparar el circuito)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/1/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "1",
+                "confirm"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

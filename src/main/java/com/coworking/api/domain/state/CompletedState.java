@@ -27,4 +27,9 @@ public class CompletedState implements ReservationState {
     public ReservationState complete() {
         throw new InvalidReservationStateException("La reserva ya esta completada");
     }
+
+    @Override
+    public ReservationState markPendingPayment() {
+        throw new InvalidReservationStateException("No se puede marcar en espera de pago una reserva ya completada");
+    }
 }
