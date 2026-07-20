@@ -3,9 +3,11 @@
 Sistema de gestion de reservas de espacios de coworking. Prueba tecnica
 Backend Java Spring Boot.
 
-> **Estado actual: Fase 1 en progreso (Gestion de usuarios).**
-> Este README se actualiza conforme avanza cada fase. Las secciones
-> marcadas como `_(pendiente)_` se completan en fases posteriores.
+> **Estado actual: Proyecto completo — las 8 fases del plan estan
+> terminadas** (funcionalidad, Docker, coleccion Postman, y tests con
+> 93% de cobertura). Este README documenta el estado final: arquitectura,
+> como ejecutar, decisiones de diseno con su justificacion, y que se
+> dejo fuera de alcance a proposito.
 
 ---
 
@@ -78,6 +80,10 @@ Con la app corriendo:
 - Swagger UI: `http://localhost:8080/api/v1/swagger-ui/index.html`
 - Registro: `POST http://localhost:8080/api/v1/auth/register`
 - Login: `POST http://localhost:8080/api/v1/auth/login`
+
+Para una guia detallada de pruebas (orden recomendado, resultados
+esperados por recurso, y errores conocidos de validacion/seguridad),
+ver [`docs/guia-pruebas.md`](docs/guia-pruebas.md).
 
 Perfiles disponibles:
 - `dev`: Postgres local (Docker), `ddl-auto=update`, logs SQL visibles.
@@ -352,7 +358,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 
 ---
 
-## Que quedo fuera de alcance (hasta ahora)
+## Que quedo fuera de alcance
 
 - Migraciones de esquema versionadas (Flyway/Liquibase) — se usa
   `ddl-auto` de Hibernate por el tiempo disponible.
@@ -416,7 +422,48 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
   respuesta mas anidada) - una extension razonable con mas tiempo, pero
   fuera del alcance literal pedido.
 
-`_(esta seccion se sigue completando en cada fase)_`
+`_(lista final, con las 8 fases completas — ver "Checklist de listo para produccion" abajo para el detalle de que capa de infraestructura de despliegue queda fuera de este alcance)_`
+
+---
+
+## Checklist de "listo para produccion"
+
+El enunciado pide una base de codigo "lista para produccion, no un
+prototipo". Vale la pena ser honesto sobre que significa eso realmente:
+tener buenas practicas de codigo (lo que si se construyo) no es lo
+mismo que tener infraestructura completa de despliegue real (que esta
+fuera del alcance de una prueba tecnica local). Esta seccion traza esa
+linea explicitamente.
+
+### Lo que si esta cubierto
+
+| Area | Que se hizo |
+|---|---|
+| Configuracion | Perfiles `dev`/`prod` con comportamiento distinto (`ddl-auto`, logging), fail-fast si faltan variables de entorno criticas en prod (sin valores por defecto peligrosos) |
+| Seguridad | JWT + BCrypt, revalidacion de cuenta deshabilitada en CADA request (no solo en el login), autorizacion basada en roles, CORS/CSRF razonados explicitamente, ningun stack trace se filtra al cliente |
+| Resiliencia | Circuit Breaker con fallback y timeouts configurados, no un simple try/catch |
+| Concurrencia | Locking pesimista real para evitar condiciones de carrera, limites transaccionales correctos |
+| Observabilidad | Actuator con health/metrics/circuitbreakers, logs con niveles distintos por entorno |
+| Contenedores | Imagen `distroless` sin privilegios de root, multi-stage build (el JDK completo nunca llega a la imagen final) |
+| Calidad de codigo | DTOs (nunca se exponen entidades JPA), validacion centralizada, manejo de errores uniforme, 93% de cobertura de tests |
+
+### Lo que NO esta cubierto (y por que)
+
+| Area | Que faltaria | Por que no se hizo |
+|---|---|---|
+| Migraciones de esquema | Flyway/Liquibase — hoy `ddl-auto=validate` en prod exige aplicar el DDL manualmente antes de desplegar | Fuera de alcance por tiempo, documentado desde la Fase 1 |
+| Gestion de secretos | Los secretos hoy van por variables de entorno planas, no por un vault (AWS Secrets Manager, HashiCorp Vault, etc.) | No pedido por el enunciado |
+| CI/CD | No hay pipeline automatizado (ej. GitHub Actions) que corra tests y construya la imagen en cada push | No pedido por el enunciado |
+| Rate limiting | Los endpoints de login/registro no tienen limite de intentos — vulnerable a fuerza bruta en un entorno expuesto a internet | No pedido por el enunciado |
+| Observabilidad avanzada | Sin tracing distribuido (OpenTelemetry) ni metricas exportadas a Prometheus/Grafana — solo lo que Actuator da por defecto | No pedido por el enunciado |
+| Cache distribuido | `ConcurrentMapCacheManager` es en memoria, local a cada instancia — con 2+ instancias de la API corriendo (escalado horizontal), cada una tendria su propio cache desincronizado | Documentado como limitacion conocida (ver seccion de cache) |
+| HTTPS/TLS | La app corre en HTTP plano — en un despliegue real esto lo terminaria un load balancer/reverse proxy delante, no la app misma | Fuera del alcance de una prueba tecnica local |
+
+**Conclusion honesta:** el codigo aplica de forma consistente practicas
+que SI importan en produccion (nada de detalles cosmeticos ignorados a
+proposito), pero un despliegue real necesitaria ademas la capa de
+infraestructura de la segunda tabla — que no es parte de lo que evalua
+esta prueba tecnica.
 
 ---
 
@@ -431,7 +478,7 @@ la prueba (4 dias), documentadas para la entrevista tecnica:
 | 5 | Validacion de pago externa + Circuit Breaker (Resilience4j) | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 6 | Reporte de ocupacion + cache | ✅ Funcionalmente completa — tests unitarios diferidos a Fase 7 |
 | 7 | Testing (unitarios de todas las fases + integracion con Testcontainers) | ✅ Completa — 93% cobertura de instrucciones, 91% de ramas (JaCoCo) |
-| 8 | Dockerizacion final, Postman/.http, README final | ⏳ Pendiente |
+| 8 | Dockerizacion final, Postman/.http, README final | ✅ Completa — construida progresivamente en cada fase, no al final |
 
 ---
 
